@@ -10,7 +10,7 @@ INTERNET permission. The interface is in Spanish. Not affiliated with Nintendo; 
 
 *Versión 1.1 dibujada en un PC con el motor de Android Studio; todavía no es una captura de una tele.*
 
-[Instalar](#instalar) · [Cómo se usa](#cómo-se-usa) · [Poner tu foto](#poner-tu-foto) ·
+[Limpiar la tele antes](#antes-de-instalar-limpiar-la-tele-opcional) · [Instalar](#instalar) · [Cómo se usa](#cómo-se-usa) · [Poner tu foto](#poner-tu-foto) ·
 [Actualizar](#actualizar-desde-la-10) · [Volver atrás](#volver-al-inicio-anterior-o-desinstalar) · [Compilar](#compilar-windows)
 
 ## Cómo se usa
@@ -56,6 +56,48 @@ Para quitarla, mantén **OK** sobre el mismo botón y pulsa **Quitar la foto**.
 No pide permiso de internet y no recoge ni envía datos. Solo declara:
 
 - `REQUEST_DELETE_PACKAGES`: abrir la ventana de Android para desinstalar este inicio. Android siempre pide confirmación.
+
+## Antes de instalar: limpiar la tele (opcional)
+
+El orden es primero la limpieza y después este inicio, que también funciona sin ella. La limpieza se hace con
+[cleanyourtv](https://github.com/Gathin23/cleanyourtv/blob/main/README.es.md), un proyecto independiente que desactiva la
+publicidad y las apps de relleno. No desinstala nada y guarda un registro para deshacerlo.
+
+**Con un asistente de programación** (Claude Code, Codex, Gemini CLI…):
+
+1. Activa la depuración ADB en la tele, como en el paso 2 de [Instalar](#instalar).
+2. En la computadora, descarga el proyecto y abre esa carpeta en el asistente:
+
+   ```
+   git clone https://github.com/Gathin23/cleanyourtv
+   ```
+
+3. Pega el contenido de [`PROMPT.md`](https://github.com/Gathin23/cleanyourtv/blob/main/PROMPT.md) con tu modelo de tele y añade:
+
+   > Haz solo la limpieza. No instales el launcher ni desactives el inicio original. Pregúntame antes de desactivar algo.
+
+**A mano, en Windows.** Hacen falta Python 3 y una lista para tu modelo en la carpeta
+[`examples`](https://github.com/Gathin23/cleanyourtv/tree/main/examples). Ábrela antes y borra las líneas de las apps que
+uses. Después, dentro de la carpeta del proyecto y con la IP de tu tele:
+
+```powershell
+python -m venv tools\venv
+tools\venv\Scripts\python.exe -m pip install -r tools\requirements.txt
+powershell -ExecutionPolicy Bypass -File tools\disable.ps1 -TvHost IP_DE_TU_TELE examples\TU_TELE\debloat.txt
+```
+
+Para deshacerlo:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\restore.ps1 -TvHost IP_DE_TU_TELE examples\TU_TELE\debloat.txt
+```
+
+**Ten en cuenta:**
+
+- No uses la lista de otro modelo: puede desactivar algo que tu tele necesita. Si la tuya no está, hazlo con el asistente.
+- Omite el paso de cleanyourtv que instala su propio launcher; en su lugar va este.
+- Deja activos el inicio original y la depuración ADB hasta terminar la instalación.
+- Comprueba que la tele funciona bien (imagen, sonido, mando y wifi) antes de seguir.
 
 ## Instalar
 
