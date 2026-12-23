@@ -1,18 +1,17 @@
 # Inicio Canales: un inicio estilo Wii para Android TV
 
 Pantalla de inicio con canales en una rejilla de 4×3, barra inferior curva con reloj y fecha, y botones para la Play Store, tu cuenta y los ajustes. Es
-una app ligera (unos 32 KB) para teles y cajas con Android 8.0 o superior.
+una app ligera (unos 36 KB) para teles y cajas con Android 8.0 o superior.
 
 *In English: an unofficial, Wii-inspired home screen for Android TV, in plain Java with no dependencies and no
-INTERNET permission. The interface follows the TV's language: Spanish, or English for any other. The published APKs
-(1.0 and 1.1) are still Spanish only; build from source to get English. Not affiliated with Nintendo; no Nintendo assets.*
+INTERNET permission. Since 1.2 the interface follows the TV's language: Spanish, or English for any other. Not affiliated with Nintendo; no Nintendo assets.*
 
-![Inicio Canales 1.1: canales, Play Store, cuenta, reloj y ajustes](captura.jpg)
+![Inicio Canales: canales, Play Store, cuenta, reloj y ajustes](captura.jpg)
 
-*Versión 1.1 dibujada en un PC con el motor de Android Studio; todavía no es una captura de una tele.*
+*Imagen dibujada en un PC con el motor de Android Studio; todavía no es una captura de una tele.*
 
 [Limpiar la tele antes](#antes-de-instalar-limpiar-la-tele-opcional) · [Instalar](#instalar) · [Cómo se usa](#cómo-se-usa) · [Poner tu foto](#poner-tu-foto) ·
-[Actualizar](#actualizar-desde-la-10) · [Volver atrás](#volver-al-inicio-anterior-o-desinstalar) · [Compilar](#compilar-windows)
+[Actualizar](#actualizar) · [Volver atrás](#volver-al-inicio-anterior-o-desinstalar) · [Compilar](#compilar-windows)
 
 ## Cómo se usa
 
@@ -38,8 +37,8 @@ Los botones de la barra, de izquierda a derecha:
 
 ## Idioma
 
-Usa el de la tele: español si está en español e inglés en los demás casos. Los APK publicados hasta ahora (1.0 y 1.1) solo
-están en español; el inglés saldrá en la próxima versión. Los textos están en `res/values/textos.xml` (inglés) y
+Usa el de la tele: español si está en español e inglés en los demás casos. El inglés llegó con la
+versión 1.2; las anteriores solo están en español. Los textos están en `res/values/textos.xml` (inglés) y
 `res/values-es/textos.xml` (español). Para añadir otro idioma, copia el primero a `res/values-XX/`, con el código del
 idioma en el nombre de la carpeta y en el texto `lang`.
 
@@ -112,9 +111,10 @@ powershell -ExecutionPolicy Bypass -File tools\restore.ps1 -TvHost IP_DE_TU_TELE
 No hace falta compilar nada. Necesitas una tele o caja con Android 8.0 o superior y una computadora con
 [Platform-Tools](https://developer.android.com/tools/releases/platform-tools), el paquete de Google que incluye `adb`.
 
-1. Descarga [`inicio-canales.apk` 1.1](https://github.com/Emmanuel121003/inicio-canales/releases/download/v1.1/inicio-canales.apk).
+1. Descarga [`inicio-canales.apk` 1.2](https://github.com/Emmanuel121003/inicio-canales/releases/download/v1.2/inicio-canales.apk).
    Es una versión preliminar. Si prefieres la que ya se probó en una caja, usa la
-   [1.0](https://github.com/Emmanuel121003/inicio-canales/releases/tag/v1.0), que tiene otros botones.
+   [1.0](https://github.com/Emmanuel121003/inicio-canales/releases/tag/v1.0), que tiene otros botones y
+   solo está en español.
 2. En la tele, activa las opciones de desarrollador (pulsa varias veces **Número de compilación** en la información del
    dispositivo) y, dentro de ellas, la depuración ADB. El nombre de los menús cambia según la marca.
 3. Conecta por USB o por red, con la IP de tu tele, y acepta el aviso que sale en su pantalla:
@@ -135,9 +135,9 @@ No hace falta compilar nada. Necesitas una tele o caja con Android 8.0 o superio
 No hace falta desactivar el inicio original. Conviene dejarlo activo: si desinstalas esta app, la tele puede volver a él.
 Algunas teles, como las Fire TV, no permiten cambiar el inicio de esta forma.
 
-## Actualizar desde la 1.0
+## Actualizar
 
-Descarga el APK nuevo y ejecuta `adb install -r inicio-canales.apk`. Se instala encima: conserva el orden de los canales
+Descarga el APK nuevo y ejecuta `adb install -r inicio-canales.apk`. Se instala encima de la 1.0 o la 1.1: conserva el orden de los canales
 y sigue siendo el inicio. Si Android dice que las firmas no coinciden, la que tienes la compilaste tú: hay que
 desinstalarla antes.
 
@@ -170,11 +170,10 @@ actualizar la app. Un APK compilado por ti no se instala encima del publicado aq
 
 ## Probado
 
-- **1.1:** solo en un PC, con el motor de dibujo de Android Studio: navegación, menús, mover y quitar canales, pasar de
+- **1.2:** solo en un PC, con el motor de dibujo de Android Studio: navegación, menús, mover y quitar canales, pasar de
   página arrastrando y recorte de la foto. Falta probar en una tele la Play Store, las cuentas, elegir la foto, el mando
   físico, el ratón y la fluidez.
-- **Inglés:** en el mismo banco de pruebas del PC, con el idioma en español, en inglés y en francés. Falta en una tele,
-  también cambiar el idioma con el inicio abierto.
+  Se probó con el idioma en español, en inglés y en francés; falta cambiarlo con el inicio abierto.
 - **1.0:** en un TV BOX genérico Allwinner (`titan-p1`) con Android 10, 1 GB de RAM y salida a 1280×720, con teclas
   enviadas por ADB.
 
