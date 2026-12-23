@@ -8,7 +8,7 @@ New-Item -ItemType Directory $w, "$w\src", "$w\cls", "$w\dex" | Out-Null
 function Test-Exit($what) { if ($LASTEXITCODE -ne 0) { throw "fallo: $what" } }
 Copy-Item "$here\src\*" "$w\src" -Recurse; Copy-Item "$here\res" "$w\res" -Recurse; Copy-Item "$here\AndroidManifest.xml" $w
 & "$bt\aapt2.exe" compile --dir "$w\res" -o "$w\res.zip"; Test-Exit 'aapt2 compile'
-& "$bt\aapt2.exe" link -o "$w\base.apk" -I $jar --manifest "$w\AndroidManifest.xml" --version-code 2 --version-name 1.1 --java "$w\src" "$w\res.zip"; Test-Exit 'aapt2 link'
+& "$bt\aapt2.exe" link -o "$w\base.apk" -I $jar --manifest "$w\AndroidManifest.xml" --version-code 3 --version-name 1.2 --java "$w\src" "$w\res.zip"; Test-Exit 'aapt2 link'
 $java = (Get-ChildItem "$w\src" -Recurse -Filter *.java).FullName
 & "$jdk\bin\javac.exe" -nowarn -Xlint:-options -encoding UTF-8 -source 11 -target 11 -classpath $jar -d "$w\cls" $java; Test-Exit 'javac'
 $cls = (Get-ChildItem "$w\cls" -Recurse -Filter *.class).FullName
