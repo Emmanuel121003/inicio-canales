@@ -6,11 +6,13 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.ResolveInfo;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Matrix;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.LocaleList;
 import android.provider.Settings;
 import android.view.View;
 import android.widget.Toast;
@@ -26,6 +28,7 @@ import java.util.concurrent.Executors;
 
 public class HomeActivity extends Activity {
     private HomeView view;
+    private LocaleList locales;
     private final ExecutorService loader = Executors.newSingleThreadExecutor();
 
     private final BroadcastReceiver packages = new BroadcastReceiver() {
@@ -39,6 +42,7 @@ public class HomeActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(null);
         view = new HomeView(this);
+        locales = getResources().getConfiguration().getLocales();
         setContentView(view);
         view.requestFocus();
         IntentFilter f = new IntentFilter(Intent.ACTION_PACKAGE_ADDED);
@@ -47,6 +51,14 @@ public class HomeActivity extends Activity {
         f.addAction(Intent.ACTION_PACKAGE_CHANGED);
         f.addDataScheme("package");
         registerReceiver(packages, f);
+        reload();
+    }
+
+    /** Al cambiar el idioma de la tele, los nombres de las apps se vuelven a leer. */
+    @Override public void onConfigurationChanged(Configuration c) {
+        super.onConfigurationChanged(c);
+        if (c.getLocales().equals(locales)) return;
+        locales = c.getLocales();
         reload();
     }
 
@@ -136,7 +148,7 @@ public class HomeActivity extends Activity {
             startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*")
                     .addCategory(Intent.CATEGORY_OPENABLE), PHOTO);
         } catch (RuntimeException e) {
-            Toast.makeText(this, "No hay ninguna app para elegir fotos", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, R.string.no_picker, Toast.LENGTH_LONG).show();
         }
     }
 
@@ -162,7 +174,7 @@ public class HomeActivity extends Activity {
             } catch (IOException | RuntimeException | OutOfMemoryError e) { ok = false; }
             final boolean saved = ok;
             runOnUiThread(() -> {
-                if (!saved) Toast.makeText(this, "No se pudo usar esa imagen", Toast.LENGTH_LONG).show();
+                if (!saved) Toast.makeText(this, R.string.bad_photo, Toast.LENGTH_LONG).show();
                 loadPhoto();
             });
         });
@@ -173,7 +185,7 @@ public class HomeActivity extends Activity {
     void openStore() {
         Intent i = getPackageManager().getLeanbackLaunchIntentForPackage(App.STORE);
         if (i == null) i = getPackageManager().getLaunchIntentForPackage(App.STORE);
-        if (i == null) Toast.makeText(this, "La Play Store no está instalada", Toast.LENGTH_LONG).show();
+        if (i == null) Toast.makeText(this, R.string.no_store, Toast.LENGTH_LONG).show();
         else start(i);
     }
 
@@ -201,7 +213,7 @@ public class HomeActivity extends Activity {
             start(new Intent(Intent.ACTION_MAIN).setClassName(pkg, r.activityInfo.name));
             return;
         }
-        Toast.makeText(this, "No hay otro inicio", Toast.LENGTH_LONG).show();
+        Toast.makeText(this, R.string.no_original, Toast.LENGTH_LONG).show();
     }
 
     /** Android pide confirmación; al quitarlo, el botón Inicio vuelve al original. */
@@ -211,7 +223,7 @@ public class HomeActivity extends Activity {
         try {
             startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         } catch (RuntimeException e) {
-            Toast.makeText(this, "No se puede abrir", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, R.string.cannot_open, Toast.LENGTH_LONG).show();
         }
     }
 }
