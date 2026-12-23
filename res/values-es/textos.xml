@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lang">es</string>
+    <string name="store">Play Store</string>
+    <string name="account">Cuenta de Google</string>
+    <string name="settings">Ajustes</string>
+    <string name="installed">Aplicaciones instaladas</string>
+    <string name="moving">Mover: flechas, y OK para soltar</string>
+    <string name="menu_account">Cuenta</string>
+    <string name="menu_home">Inicio</string>
+    <string name="open">Abrir</string>
+    <string name="move">Mover</string>
+    <string name="remove">Quitar del inicio</string>
+    <string name="add">Poner en el inicio</string>
+    <string name="info">Información</string>
+    <string name="network">Red</string>
+    <string name="original">Abrir el inicio original</string>
+    <string name="uninstall">Quitar este inicio</string>
+    <string name="accounts">Ver las cuentas</string>
+    <string name="pick">Elegir la foto</string>
+    <string name="no_photo">Quitar la foto</string>
+    <string name="no_original">No hay otro inicio</string>
+    <string name="no_picker">No hay ninguna app para elegir fotos</string>
+    <string name="bad_photo">No se pudo usar esa imagen</string>
+    <string name="no_store">La Play Store no está instalada</string>
+    <string name="cannot_open">No se puede abrir</string>
+    <string name="name_files">Archivos</string>
+    <string name="name_mirror">Pantalla del móvil</string>
+</resources>

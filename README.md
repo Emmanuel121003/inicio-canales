@@ -4,7 +4,8 @@ Pantalla de inicio con canales en una rejilla de 4×3, barra inferior curva con 
 una app ligera (unos 32 KB) para teles y cajas con Android 8.0 o superior.
 
 *In English: an unofficial, Wii-inspired home screen for Android TV, in plain Java with no dependencies and no
-INTERNET permission. The interface is in Spanish. Not affiliated with Nintendo; no Nintendo assets.*
+INTERNET permission. The interface follows the TV's language: Spanish, or English for any other. The published APKs
+(1.0 and 1.1) are still Spanish only; build from source to get English. Not affiliated with Nintendo; no Nintendo assets.*
 
 ![Inicio Canales 1.1: canales, Play Store, cuenta, reloj y ajustes](captura.jpg)
 
@@ -34,6 +35,13 @@ Los botones de la barra, de izquierda a derecha:
 - **Play Store:** la abre, si está instalada.
 - **Cuenta de Google:** abre las cuentas de la tele. Manteniendo **OK** se elige la foto.
 - **Ajustes:** abre los de la tele. Manteniendo **OK** salen la red, el inicio original y quitar este inicio.
+
+## Idioma
+
+Usa el de la tele: español si está en español e inglés en los demás casos. Los APK publicados hasta ahora (1.0 y 1.1) solo
+están en español; el inglés saldrá en la próxima versión. Los textos están en `res/values/textos.xml` (inglés) y
+`res/values-es/textos.xml` (español). Para añadir otro idioma, copia el primero a `res/values-XX/`, con el código del
+idioma en el nombre de la carpeta y en el texto `lang`.
 
 ## Poner tu foto
 
@@ -165,10 +173,12 @@ actualizar la app. Un APK compilado por ti no se instala encima del publicado aq
 - **1.1:** solo en un PC, con el motor de dibujo de Android Studio: navegación, menús, mover y quitar canales, pasar de
   página arrastrando y recorte de la foto. Falta probar en una tele la Play Store, las cuentas, elegir la foto, el mando
   físico, el ratón y la fluidez.
+- **Inglés:** en el mismo banco de pruebas del PC, con el idioma en español, en inglés y en francés. Falta en una tele,
+  también cambiar el idioma con el inicio abierto.
 - **1.0:** en un TV BOX genérico Allwinner (`titan-p1`) con Android 10, 1 GB de RAM y salida a 1280×720, con teclas
   enviadas por ADB.
 
-El orden inicial y los nombres en español de algunas apps están en `App.java`.
+El orden inicial de los canales está en `App.java`.
 
 ## Origen y licencia
 

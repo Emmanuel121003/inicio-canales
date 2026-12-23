@@ -58,7 +58,7 @@ final class HomeView extends View {
     private float focusT = 1, scroll;   // scroll: página que se ve, con decimales mientras se desliza.
     private ValueAnimator slide;
     private App moving;
-    private String[] menu;
+    private int[] menu;   // Textos de las opciones, que también dicen cuál es cada una.
     private int menuSel;
     private App menuApp;
 
@@ -185,8 +185,8 @@ final class HomeView extends View {
         focusBar(bar);
     }
 
-    private static String barName(int b) {
-        return b == B_STORE ? "Play Store" : b == B_ACCOUNT ? "Cuenta de Google" : "Ajustes";
+    private String barName(int b) {
+        return home.getString(b == B_STORE ? R.string.store : b == B_ACCOUNT ? R.string.account : R.string.settings);
     }
 
     private void animateFocus() {
@@ -317,42 +317,39 @@ final class HomeView extends View {
         else home.open(Settings.ACTION_SETTINGS);
     }
 
-    private static final String OPEN = "Abrir", MOVE = "Mover", REMOVE = "Quitar del inicio", ADD = "Poner en el inicio",
-            INFO = "Información", SETTINGS = "Ajustes", NETWORK = "Red", ORIGINAL = "Abrir el inicio original",
-            UNINSTALL = "Quitar este inicio", ACCOUNTS = "Ver las cuentas", PICK = "Elegir la foto",
-            NO_PHOTO = "Quitar la foto";
-
     private void openMenu() {
         menuSel = 0;
         if (onBar) {
             if (bar == B_STORE) return;
             menuApp = null;
-            if (bar == B_SETTINGS) menu = new String[] {SETTINGS, NETWORK, ORIGINAL, UNINSTALL};
-            else menu = photo == null ? new String[] {ACCOUNTS, PICK} : new String[] {ACCOUNTS, PICK, NO_PHOTO};
+            if (bar == B_SETTINGS) menu = new int[] {R.string.settings, R.string.network, R.string.original, R.string.uninstall};
+            else menu = photo == null ? new int[] {R.string.accounts, R.string.pick}
+                    : new int[] {R.string.accounts, R.string.pick, R.string.no_photo};
         } else {
             menuApp = app(sel);
             if (menuApp == null) return;
-            menu = page < homePages ? new String[] {OPEN, MOVE, REMOVE, INFO} : new String[] {OPEN, ADD, INFO};
+            menu = page < homePages ? new int[] {R.string.open, R.string.move, R.string.remove, R.string.info}
+                    : new int[] {R.string.open, R.string.add, R.string.info};
         }
         invalidate();
     }
 
     private void choose() {
-        String what = menu[menuSel];
+        int what = menu[menuSel];
         menu = null;
         switch (what) {
-            case OPEN: home.open(menuApp); break;
-            case MOVE: moving = menuApp; break;
-            case REMOVE: App.setHidden(home, menuApp.pkg, true); refresh(); break;
-            case ADD: App.setHidden(home, menuApp.pkg, false); refresh(); break;
-            case INFO: home.info(menuApp); break;
-            case SETTINGS: home.open(Settings.ACTION_SETTINGS); break;
-            case NETWORK: home.open(Settings.ACTION_WIFI_SETTINGS); break;
-            case ACCOUNTS: home.openAccounts(); break;
-            case PICK: home.pickPhoto(); break;
-            case NO_PHOTO: home.removePhoto(); break;
-            case ORIGINAL: home.openOriginal(); break;
-            case UNINSTALL: home.uninstall(); break;
+            case R.string.open: home.open(menuApp); break;
+            case R.string.move: moving = menuApp; break;
+            case R.string.remove: App.setHidden(home, menuApp.pkg, true); refresh(); break;
+            case R.string.add: App.setHidden(home, menuApp.pkg, false); refresh(); break;
+            case R.string.info: home.info(menuApp); break;
+            case R.string.settings: home.open(Settings.ACTION_SETTINGS); break;
+            case R.string.network: home.open(Settings.ACTION_WIFI_SETTINGS); break;
+            case R.string.accounts: home.openAccounts(); break;
+            case R.string.pick: home.pickPhoto(); break;
+            case R.string.no_photo: home.removePhoto(); break;
+            case R.string.original: home.openOriginal(); break;
+            case R.string.uninstall: home.uninstall(); break;
             default: break;
         }
         invalidate();
@@ -528,7 +525,7 @@ final class HomeView extends View {
         p.setShader(null);
         c.restore();
         if (focused && a != null)
-            label(c, moving != null ? "Mover: flechas, y OK para soltar" : a.label, x, y + TILE_H / 2f * s + 42, 28, 0xFF5A5F66, 410);
+            label(c, moving != null ? home.getString(R.string.moving) : a.label, x, y + TILE_H / 2f * s + 42, 28, 0xFF5A5F66, 410);
     }
 
     private void label(Canvas c, String s, float x, float y, float size, int color, float max) {
@@ -576,8 +573,8 @@ final class HomeView extends View {
         clock(c, h, now.get(Calendar.MINUTE));
         String line;
         if (moving == null && onBar) line = barName(bar);
-        else if (page >= homePages) line = "Aplicaciones instaladas";
-        else line = new SimpleDateFormat("d 'de' MMMM 'de' yyyy", new Locale("es")).format(new Date());
+        else if (page >= homePages) line = home.getString(R.string.installed);
+        else line = today();
         label(c, line, 960, 1040, 42, 0xFF85898F, 760);
 
         for (int i = 0; i < 3; i++) {
@@ -608,6 +605,14 @@ final class HomeView extends View {
             }
             c.restore();
         }
+    }
+
+    /** La fecha como se escribe en el idioma de los textos: 23 de diciembre de 2026, December 23, 2026… */
+    private String today() {
+        Locale l = home.getResources().getConfiguration().getLocales().get(0);
+        String lang = home.getString(R.string.lang);
+        if (!l.getLanguage().equals(lang)) l = new Locale(lang);
+        return new SimpleDateFormat(DateFormat.getBestDateTimePattern(l, "dMMMMyyyy"), l).format(new Date());
     }
 
     // Dígitos de siete segmentos: a b c d e f g, un bit por segmento.
@@ -708,7 +713,7 @@ final class HomeView extends View {
         p.setStrokeWidth(5);
         p.setColor(BLUE);
         c.drawRoundRect(r, 30, 30, p);
-        label(c, menuApp != null ? menuApp.label : bar == B_ACCOUNT ? "Cuenta" : "Inicio", 960, top + 65, 36, 0xFF5A5F66, 540);
+        label(c, menuApp != null ? menuApp.label : home.getString(bar == B_ACCOUNT ? R.string.menu_account : R.string.menu_home), 960, top + 65, 36, 0xFF5A5F66, 540);
         for (int i = 0; i < menu.length; i++) {
             float y = top + 100 + i * 76;
             if (i == menuSel) {
@@ -716,7 +721,7 @@ final class HomeView extends View {
                 p.setColor(BLUE);
                 c.drawRoundRect(690, y + 4, 1230, y + 72, 34, 34, p);
             }
-            label(c, menu[i], 960, y + 50, 32, i == menuSel ? 0xFFFFFFFF : 0xFF5A5F66, 500);
+            label(c, home.getString(menu[i]), 960, y + 50, 32, i == menuSel ? 0xFFFFFFFF : 0xFF5A5F66, 500);
         }
     }
 

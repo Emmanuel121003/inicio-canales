@@ -45,11 +45,11 @@ final class App {
     private static final List<String> HIDDEN = Arrays.asList("com.android.traceur", "com.android.wallpaper",
             "com.softwinner.update", "com.charon.rocketfly", "com.android.tv.settings", STORE);
 
-    // Nombres en español para las apps de la caja que solo lo traen en inglés.
-    private static final Map<String, String> NAMES = new HashMap<>();
+    // Nombres traducidos para las apps de la caja que solo lo traen en inglés.
+    private static final Map<String, Integer> NAMES = new HashMap<>();
     static {
-        NAMES.put("com.softwinner.TvdFileManager", "Archivos");
-        NAMES.put("com.softwinner.miracastReceiver", "Pantalla del móvil");
+        NAMES.put("com.softwinner.TvdFileManager", R.string.name_files);
+        NAMES.put("com.softwinner.miracastReceiver", R.string.name_mirror);
     }
 
     /** Todas las apps que se pueden abrir, por nombre. Lento: llamar fuera del hilo principal. */
@@ -63,7 +63,7 @@ final class App {
                 App app = new App();
                 app.pkg = a.packageName;
                 app.component = new ComponentName(a.packageName, a.name);
-                app.label = NAMES.containsKey(app.pkg) ? NAMES.get(app.pkg) : String.valueOf(a.applicationInfo.loadLabel(pm));
+                app.label = NAMES.containsKey(app.pkg) ? c.getString(NAMES.get(app.pkg)) : String.valueOf(a.applicationInfo.loadLabel(pm));
                 try {
                     app.tile = draw(pm, a, app.label, w, h);
                 } catch (RuntimeException | OutOfMemoryError e) {
