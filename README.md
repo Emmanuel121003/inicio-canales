@@ -26,6 +26,38 @@ No pide permiso de internet y no recoge ni envía datos. Solo declara:
 - `ACCESS_NETWORK_STATE`: mostrar si la tele está conectada por wifi o por cable.
 - `REQUEST_DELETE_PACKAGES`: abrir la ventana de Android para desinstalar este inicio. Android siempre pide confirmación.
 
+## Instalar
+
+No hace falta compilar nada. Necesitas una tele o caja con Android 8.0 o superior y una computadora con
+[Platform-Tools](https://developer.android.com/tools/releases/platform-tools), el paquete de Google que incluye `adb`.
+
+1. Descarga [`inicio-canales.apk`](https://github.com/Emmanuel121003/inicio-canales/releases/latest/download/inicio-canales.apk).
+2. En la tele, activa las opciones de desarrollador (pulsa varias veces **Número de compilación** en la información del
+   dispositivo) y, dentro de ellas, la depuración ADB. El nombre de los menús cambia según la marca.
+3. Conecta por USB o por red, con la IP de tu tele, y acepta el aviso que sale en su pantalla:
+
+   ```
+   adb connect IP_DE_TU_TELE:5555
+   ```
+
+4. Instala la app y ponla como inicio:
+
+   ```
+   adb install -r inicio-canales.apk
+   adb shell cmd package set-home-activity --user 0 casa.inicio.canales/.HomeActivity
+   ```
+
+5. Al terminar, vuelve a desactivar la depuración ADB en la tele.
+
+No hace falta desactivar el inicio original. Conviene dejarlo activo: si desinstalas esta app, la tele puede volver a él.
+Algunas teles, como las Fire TV, no permiten cambiar el inicio de esta forma.
+
+Para quitarla:
+
+```
+adb uninstall casa.inicio.canales
+```
+
 ## Compilar (Windows)
 
 Hace falta Android Studio, la plataforma 34 y build-tools 36.0.0:
@@ -35,20 +67,7 @@ powershell -ExecutionPolicy Bypass -File compilar.ps1
 ```
 
 La primera vez crea `firma.jks`, una clave local que no se sube. Consérvala: Android exige la misma firma para
-actualizar la app.
-
-## Instalar
-
-```powershell
-adb install -r inicio-canales.apk
-adb shell cmd package set-home-activity --user 0 casa.inicio.canales/.HomeActivity
-```
-
-No hace falta desactivar el inicio original. Conviene dejarlo activo: si desinstalas esta app, la tele puede volver a él.
-
-```powershell
-adb uninstall casa.inicio.canales
-```
+actualizar la app. Un APK compilado por ti no se instala encima del publicado aquí; antes hay que desinstalar ese.
 
 ## Probado
 
