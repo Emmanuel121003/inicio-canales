@@ -6,13 +6,20 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.ResolveInfo;
-import android.net.ConnectivityManager;
-import android.net.Network;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Matrix;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.View;
 import android.widget.Toast;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -27,10 +34,7 @@ public class HomeActivity extends Activity {
     private final BroadcastReceiver clock = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) { view.invalidate(); }
     };
-    private final ConnectivityManager.NetworkCallback network = new ConnectivityManager.NetworkCallback() {
-        @Override public void onAvailable(Network n) { view.post(() -> view.setNetwork(networkType())); }
-        @Override public void onLost(Network n) { view.post(() -> view.setNetwork(networkType())); }
-    };
+    private static final int PHOTO = 1, PHOTO_SIZE = 256;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(null);
@@ -52,14 +56,12 @@ public class HomeActivity extends Activity {
         f.addAction(Intent.ACTION_TIME_CHANGED);
         f.addAction(Intent.ACTION_TIMEZONE_CHANGED);
         registerReceiver(clock, f);
-        view.setNetwork(networkType());
-        getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(network);
+        loadPhoto();
     }
 
     @Override protected void onStop() {
         super.onStop();
         unregisterReceiver(clock);
-        getSystemService(ConnectivityManager.class).unregisterNetworkCallback(network);
     }
 
     @Override protected void onDestroy() {
@@ -87,15 +89,98 @@ public class HomeActivity extends Activity {
         int w = Math.round(HomeView.TILE_W * view.scale() * 1.1f), h = Math.round(HomeView.TILE_H * view.scale() * 1.1f);
         loader.execute(() -> {
             List<App> all = App.loadAll(this, w, h);
-            runOnUiThread(() -> view.setApps(all));
+            Bitmap store = App.storeIcon(this);
+            runOnUiThread(() -> view.setApps(all, store));
         });
     }
 
-    @SuppressWarnings("deprecation")
-    private int networkType() {
-        android.net.NetworkInfo n = getSystemService(ConnectivityManager.class).getActiveNetworkInfo();
-        if (n == null || !n.isConnected()) return HomeView.NET_NONE;
-        return n.getType() == ConnectivityManager.TYPE_ETHERNET ? HomeView.NET_CABLE : HomeView.NET_WIFI;
+    // ---- Foto de la cuenta: Android no deja leer la de Google, así que es una imagen elegida o copiada aquí ----
+
+    private File photoFile() {
+        File dir = getExternalFilesDir(null);
+        return dir == null ? null : new File(dir, "cuenta.jpg");
+    }
+
+    private void loadPhoto() {
+        if (loader.isShutdown()) return;
+        loader.execute(() -> {
+            File f = photoFile();
+            Bitmap b = null;
+            if (f != null && f.exists()) {
+                try (InputStream bounds = new FileInputStream(f); InputStream in = new FileInputStream(f)) {
+                    b = square(bounds, in);
+                } catch (IOException | RuntimeException | OutOfMemoryError e) { b = null; }
+            }
+            final Bitmap done = b;
+            runOnUiThread(() -> view.setPhoto(done));
+        });
+    }
+
+    /** Lee una imagen de cualquier tamaño sin gastar memoria y la deja cuadrada. */
+    private static Bitmap square(InputStream bounds, InputStream in) {
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inJustDecodeBounds = true;
+        BitmapFactory.decodeStream(bounds, null, o);
+        o.inJustDecodeBounds = false;
+        for (o.inSampleSize = 1; Math.min(o.outWidth, o.outHeight) / (o.inSampleSize * 2) >= PHOTO_SIZE; ) o.inSampleSize *= 2;
+        Bitmap b = BitmapFactory.decodeStream(in, null, o);
+        if (b == null) return null;
+        int n = Math.min(b.getWidth(), b.getHeight());
+        Matrix m = new Matrix();
+        m.setScale(PHOTO_SIZE / (float) n, PHOTO_SIZE / (float) n);
+        return Bitmap.createBitmap(b, (b.getWidth() - n) / 2, (b.getHeight() - n) / 2, n, n, m, true);
+    }
+
+    void pickPhoto() {
+        try {
+            startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*")
+                    .addCategory(Intent.CATEGORY_OPENABLE), PHOTO);
+        } catch (RuntimeException e) {
+            Toast.makeText(this, "No hay ninguna app para elegir fotos", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    void removePhoto() {
+        File f = photoFile();
+        if (f != null) f.delete();
+        loadPhoto();
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        if (request != PHOTO || result != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        loader.execute(() -> {
+            boolean ok = false;
+            File f = photoFile();
+            try (InputStream bounds = getContentResolver().openInputStream(uri);
+                    InputStream in = getContentResolver().openInputStream(uri)) {
+                Bitmap b = square(bounds, in);
+                if (b != null && f != null) {
+                    f.delete();
+                    try (OutputStream out = new FileOutputStream(f)) { ok = b.compress(Bitmap.CompressFormat.JPEG, 92, out); }
+                }
+            } catch (IOException | RuntimeException | OutOfMemoryError e) { ok = false; }
+            final boolean saved = ok;
+            runOnUiThread(() -> {
+                if (!saved) Toast.makeText(this, "No se pudo usar esa imagen", Toast.LENGTH_LONG).show();
+                loadPhoto();
+            });
+        });
+    }
+
+    // ---- Abrir cosas --------------------------------------------------------------------------------------
+
+    void openStore() {
+        Intent i = getPackageManager().getLeanbackLaunchIntentForPackage(App.STORE);
+        if (i == null) i = getPackageManager().getLaunchIntentForPackage(App.STORE);
+        if (i == null) Toast.makeText(this, "La Play Store no está instalada", Toast.LENGTH_LONG).show();
+        else start(i);
+    }
+
+    /** Las cuentas de la tele; si el sistema no tiene esa pantalla, los ajustes. */
+    void openAccounts() {
+        Intent i = new Intent(Settings.ACTION_SYNC_SETTINGS);
+        start(i.resolveActivity(getPackageManager()) != null ? i : new Intent(Settings.ACTION_SETTINGS));
     }
 
     void open(App a) {

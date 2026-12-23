@@ -14,6 +14,7 @@ import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Shader;
 import android.graphics.Typeface;
+import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.Drawable;
 import android.text.Layout;
 import android.text.StaticLayout;
@@ -34,13 +35,15 @@ final class App {
     ComponentName component;
     Bitmap tile;
 
+    static final String STORE = "com.android.vending";
+
     // Orden y apps ocultas la primera vez; después manda lo que elija la persona.
     private static final List<String> ORDER = Arrays.asList(
             "com.google.android.youtube.tv", "com.android.chrome",
             "org.mupen64plusae.v3.fzurita", "com.softwinner.TvdFileManager", "com.android.gallery3d",
             "com.android.music", "com.softwinner.miracastReceiver");
     private static final List<String> HIDDEN = Arrays.asList("com.android.traceur", "com.android.wallpaper",
-            "com.softwinner.update", "com.charon.rocketfly", "com.android.tv.settings");
+            "com.softwinner.update", "com.charon.rocketfly", "com.android.tv.settings", STORE);
 
     // Nombres en español para las apps de la caja que solo lo traen en inglés.
     private static final Map<String, String> NAMES = new HashMap<>();
@@ -109,6 +112,29 @@ final class App {
         c.translate(x, (h - text.getHeight()) / 2f);
         text.draw(c);
         return out;
+    }
+
+    /** El dibujo de la Play Store sin su fondo y recortado a lo que se ve, o null si no está instalada. */
+    static Bitmap storeIcon(Context c) {
+        try {
+            Drawable d = c.getPackageManager().getApplicationIcon(STORE);
+            if (d instanceof AdaptiveIconDrawable && ((AdaptiveIconDrawable) d).getForeground() != null)
+                d = ((AdaptiveIconDrawable) d).getForeground();
+            int n = 324, x0 = n, y0 = n, x1 = -1, y1 = -1;
+            Bitmap b = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888);
+            d.setBounds(0, 0, n, n);
+            d.draw(new Canvas(b));
+            int[] px = new int[n * n];
+            b.getPixels(px, 0, n, 0, 0, n, n);
+            for (int i = 0; i < px.length; i++) {
+                if (Color.alpha(px[i]) < 40) continue;
+                x0 = Math.min(x0, i % n); x1 = Math.max(x1, i % n);
+                y0 = Math.min(y0, i / n); y1 = Math.max(y1, i / n);
+            }
+            return x1 < 0 ? null : Bitmap.createBitmap(b, x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+        } catch (PackageManager.NameNotFoundException | RuntimeException e) {
+            return null;
+        }
     }
 
     /** Color medio de las partes vivas del icono, con el brillo limitado para que se lea texto blanco. */

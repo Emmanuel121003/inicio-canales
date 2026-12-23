@@ -17,7 +17,9 @@ import android.text.TextUtils;
 import android.text.format.DateFormat;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.VelocityTracker;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.animation.DecelerateInterpolator;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -26,11 +28,15 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
-/** Todo el inicio en una vista: rejilla de 4x3 canales, barra curva con reloj y botones. Medidas sobre 1920x1080. */
+/**
+ * Todo el inicio en una vista: páginas de 4x3 canales que se deslizan a los lados y una barra curva con Play Store,
+ * cuenta, reloj y ajustes. Primero van las páginas del inicio y después las del resto de apps instaladas.
+ * Medidas sobre 1920x1080.
+ */
 final class HomeView extends View {
-    static final int TILE_W = 326, TILE_H = 180, NET_NONE = 0, NET_WIFI = 1, NET_CABLE = 2;
-    private static final int COLS = 4, PER_PAGE = 12, BLUE = 0xFF35AEE2;
-    private static final int B_APPS = 0, B_NET = 1, B_SETTINGS = 2;
+    static final int TILE_W = 326, TILE_H = 180;
+    private static final int COLS = 4, ROWS = 3, PER_PAGE = COLS * ROWS, BLUE = 0xFF35AEE2;
+    private static final int B_STORE = 0, B_ACCOUNT = 1, B_SETTINGS = 2;
     private static final float[][] BUTTONS = {{163, 968, 84}, {334, 980, 50}, {1757, 968, 84}};
 
     private final HomeActivity home;
@@ -43,10 +49,14 @@ final class HomeView extends View {
     private final Shader panelShade = new LinearGradient(0, 858, 0, 1080, 0xFFE2E5E8, 0xFFC6CACF, Shader.TileMode.CLAMP);
     private final Shader discShade = new LinearGradient(0, 880, 0, 1060, 0xFFFFFFFF, 0xFFE4E7EA, Shader.TileMode.CLAMP);
 
-    private List<App> all = new ArrayList<>(), apps = new ArrayList<>();
-    private boolean loaded, showAll, onBar;
-    private int sel, prevSel = -1, bar = B_APPS, net, page, oldPage = -1, slideDir;
-    private float focusT = 1, slideT = 1;
+    private List<App> all = new ArrayList<>(), chosen = new ArrayList<>();   // Instaladas y puestas en el inicio.
+    private final List<App> slots = new ArrayList<>();   // Un hueco por casilla; null si está vacía.
+    private int homePages = 1;
+    private Bitmap store, photo;
+    private boolean loaded, onBar;
+    private int sel, prevSel = -1, bar = B_STORE, page;
+    private float focusT = 1, scroll;   // scroll: página que se ve, con decimales mientras se desliza.
+    private ValueAnimator slide;
     private App moving;
     private String[] menu;
     private int menuSel;
@@ -85,52 +95,76 @@ final class HomeView extends View {
 
     // ---- Estado -------------------------------------------------------------------------------------------
 
-    void setApps(List<App> list) {
+    void setApps(List<App> list, Bitmap storeIcon) {
         all = list;
+        store = storeIcon;
         loaded = true;
         moving = null;
         menu = null;
         refresh();
     }
 
-    void setNetwork(int n) { net = n; invalidate(); }
+    void setPhoto(Bitmap b) { photo = b; invalidate(); }
 
     /** Botón Inicio: cierra lo que haya y vuelve al primer canal. */
     void goHome() {
         cancelPress();
-        if (moving != null) { moving = null; showAll = false; }
+        moving = null;
         menu = null;
-        showAll = false;
         onBar = false;
         sel = 0;
         refresh();
     }
 
     private void refresh() {
-        apps = showAll ? all : App.home(home, all);
-        sel = Math.max(0, Math.min(sel, apps.size() - 1));
-        if (apps.isEmpty()) onBar = true;
+        chosen = App.home(home, all);
+        fill();
+        sel = Math.max(0, Math.min(sel, slots.size() - 1));
+        if (app(sel) == null) {
+            int near = nearest(sel / PER_PAGE, sel);
+            if (near >= 0) sel = near; else onBar = true;
+        }
+        stopSlide();
         page = sel / PER_PAGE;
-        oldPage = -1;
-        slideT = focusT = 1;
+        scroll = page;
+        focusT = 1;
         invalidate();
     }
 
-    private int pages() { return Math.max(1, (apps.size() + PER_PAGE - 1) / PER_PAGE); }
+    /** Reparte las apps: las del inicio y, en página aparte, las demás instaladas. */
+    private void fill() {
+        slots.clear();
+        slots.addAll(chosen);
+        pad();
+        homePages = slots.size() / PER_PAGE;
+        for (App a : all) if (!chosen.contains(a)) slots.add(a);
+        pad();
+    }
+
+    private void pad() { while (slots.isEmpty() || slots.size() % PER_PAGE != 0) slots.add(null); }
+
+    private App app(int i) { return i < 0 || i >= slots.size() ? null : slots.get(i); }
+
+    private int pages() { return Math.max(1, slots.size() / PER_PAGE); }
+
+    /** El canal ocupado de esa página más cercano a la casilla, o -1. */
+    private int nearest(int pg, int slot) {
+        int best = -1, dist = 99, col = slot % PER_PAGE % COLS, row = slot % PER_PAGE / COLS;
+        for (int i = 0; i < PER_PAGE; i++) {
+            int d = Math.abs(i % COLS - col) + 5 * Math.abs(i / COLS - row);
+            if (app(pg * PER_PAGE + i) != null && d < dist) { dist = d; best = pg * PER_PAGE + i; }
+        }
+        return best;
+    }
 
     private void focus(int i) {
-        if (i < 0 || i >= apps.size() || (i == sel && !onBar)) return;
+        if (app(i) == null || (i == sel && !onBar)) return;
         prevSel = onBar ? -1 : sel;
         onBar = false;
         sel = i;
-        if (sel / PER_PAGE != page) {
-            oldPage = page;
-            slideDir = sel / PER_PAGE > page ? 1 : -1;
-            page = sel / PER_PAGE;
-            animate(260, false);
-        }
-        animate(130, true);
-        announceForAccessibility(apps.get(sel).label);
+        if (sel / PER_PAGE != page) slideTo(sel / PER_PAGE);
+        animateFocus();
+        announceForAccessibility(slots.get(sel).label);
     }
 
     private void focusBar(int b) {
@@ -138,27 +172,46 @@ final class HomeView extends View {
         onBar = true;
         bar = b;
         announceForAccessibility(barName(b));
-        animate(130, true);
+        animateFocus();
     }
 
-    private String barName(int b) {
-        if (b == B_APPS) return showAll ? "Volver al inicio" : "Todas las apps";
-        if (b == B_SETTINGS) return "Ajustes";
-        return net == NET_CABLE ? "Red: cable" : net == NET_WIFI ? "Red: wifi" : "Sin conexión";
+    /** Cambia de página y deja marcado el canal que toque; col es la columna por la que se entra. */
+    private void turn(int pg, int row, int col) {
+        if (pg < 0 || pg >= pages()) return;
+        int to = nearest(pg, row * COLS + col);
+        if (to >= 0) { focus(to); return; }
+        sel = pg * PER_PAGE;   // Página sin canales: el foco baja a la barra.
+        slideTo(pg);
+        focusBar(bar);
     }
 
-    private void animate(int ms, boolean isFocus) {
-        ValueAnimator v = ValueAnimator.ofFloat(0, 1).setDuration(ms);
+    private static String barName(int b) {
+        return b == B_STORE ? "Play Store" : b == B_ACCOUNT ? "Cuenta de Google" : "Ajustes";
+    }
+
+    private void animateFocus() {
+        ValueAnimator v = ValueAnimator.ofFloat(0, 1).setDuration(130);
         v.setInterpolator(new DecelerateInterpolator());
         final int key = sel;
-        if (isFocus) focusT = 0; else slideT = 0;
+        focusT = 0;
         v.addUpdateListener(a -> {
-            float t = (float) a.getAnimatedValue();
-            if (isFocus) { if (key == sel) focusT = t; } else { slideT = t; if (t >= 1) oldPage = -1; }
+            if (key == sel) focusT = (float) a.getAnimatedValue();
             invalidate();
         });
         v.start();
         invalidate();
+    }
+
+    private void stopSlide() { if (slide != null) slide.cancel(); slide = null; }
+
+    /** Desliza desde donde esté la pantalla, también a medio arrastre. */
+    private void slideTo(int pg) {
+        stopSlide();
+        page = pg;
+        slide = ValueAnimator.ofFloat(scroll, pg).setDuration(280);
+        slide.setInterpolator(new DecelerateInterpolator());
+        slide.addUpdateListener(a -> { scroll = (float) a.getAnimatedValue(); invalidate(); });
+        slide.start();
     }
 
     // ---- Mando, ratón y táctil ----------------------------------------------------------------------------
@@ -202,7 +255,7 @@ final class HomeView extends View {
         } else if (moving != null) {
             shift(dx + dy * COLS);
         } else if (onBar) {
-            if (dy < 0) { if (!apps.isEmpty()) focus(sel); }
+            if (dy < 0) focus(nearest(page, app(sel) != null ? sel : (bar == B_SETTINGS ? PER_PAGE - 1 : PER_PAGE - COLS)));
             else if (dx != 0) focusBar(Math.max(0, Math.min(2, bar + dx)));
         } else {
             step(dx, dy);
@@ -219,31 +272,31 @@ final class HomeView extends View {
     }
 
     private void step(int dx, int dy) {
-        int slot = sel % PER_PAGE, col = slot % COLS, row = slot / COLS, start = page * PER_PAGE;
-        int last = Math.min(apps.size(), start + PER_PAGE) - 1;
+        int slot = sel % PER_PAGE, col = slot % COLS, row = slot / COLS;
         if (dx > 0) {
-            if (col < COLS - 1) { if (sel < last) focus(sel + 1); }
-            else if (page < pages() - 1) focus(Math.min(apps.size() - 1, start + PER_PAGE + row * COLS));
+            if (col < COLS - 1 && app(sel + 1) != null) focus(sel + 1);
+            else turn(page + 1, row, 0);
         } else if (dx < 0) {
             if (col > 0) focus(sel - 1);
-            else if (page > 0) focus(start - PER_PAGE + row * COLS + COLS - 1);
+            else turn(page - 1, row, COLS - 1);
         } else if (dy < 0) {
             if (row > 0) focus(sel - COLS);
-        } else if (row < (last - start) / COLS) {
-            focus(Math.min(last, sel + COLS));
         } else {
-            focusBar(col < 2 ? B_APPS : B_SETTINGS);
+            int below = row < ROWS - 1 ? nearest(page, slot + COLS) : -1;
+            if (below > sel && below % PER_PAGE / COLS > row) focus(below);
+            else focusBar(col < 2 ? B_STORE : B_SETTINGS);
         }
     }
 
-    /** Mueve el canal que se lleva en la mano. */
+    /** Mueve el canal que se lleva en la mano, solo entre los del inicio. */
     private void shift(int by) {
         int to = sel + by;
-        if (to < 0 || to >= apps.size()) return;
-        apps.add(to, apps.remove(sel));
+        if (to < 0 || to >= chosen.size()) return;
+        chosen.add(to, chosen.remove(sel));
+        fill();
         prevSel = -1;
         sel = to;
-        page = sel / PER_PAGE;
+        if (sel / PER_PAGE != page) slideTo(sel / PER_PAGE);
         invalidate();
     }
 
@@ -251,34 +304,35 @@ final class HomeView extends View {
         cancelPress();
         if (menu != null) menu = null;
         else if (moving != null) { moving = null; refresh(); }
-        else if (showAll) { showAll = false; sel = 0; onBar = false; refresh(); }
+        else if (page > 0) turn(0, 0, 0);
         invalidate();
     }
 
     private void click() {
         if (menu != null) { choose(); return; }
-        if (moving != null) { App.saveOrder(home, apps); moving = null; invalidate(); return; }
-        if (!onBar) { if (sel < apps.size()) home.open(apps.get(sel)); return; }
-        if (bar == B_APPS) { showAll = !showAll; sel = 0; onBar = false; refresh(); }
-        else if (bar == B_NET) home.open(Settings.ACTION_WIFI_SETTINGS);
+        if (moving != null) { App.saveOrder(home, chosen); moving = null; invalidate(); return; }
+        if (!onBar) { if (app(sel) != null) home.open(app(sel)); }
+        else if (bar == B_STORE) home.openStore();
+        else if (bar == B_ACCOUNT) home.openAccounts();
         else home.open(Settings.ACTION_SETTINGS);
     }
 
     private static final String OPEN = "Abrir", MOVE = "Mover", REMOVE = "Quitar del inicio", ADD = "Poner en el inicio",
-            INFO = "Información", SETTINGS = "Ajustes", ORIGINAL = "Abrir el inicio original",
-            UNINSTALL = "Quitar este inicio";
+            INFO = "Información", SETTINGS = "Ajustes", NETWORK = "Red", ORIGINAL = "Abrir el inicio original",
+            UNINSTALL = "Quitar este inicio", ACCOUNTS = "Ver las cuentas", PICK = "Elegir la foto",
+            NO_PHOTO = "Quitar la foto";
 
     private void openMenu() {
         menuSel = 0;
         if (onBar) {
-            if (bar != B_SETTINGS) return;
+            if (bar == B_STORE) return;
             menuApp = null;
-            menu = new String[] {SETTINGS, ORIGINAL, UNINSTALL};
+            if (bar == B_SETTINGS) menu = new String[] {SETTINGS, NETWORK, ORIGINAL, UNINSTALL};
+            else menu = photo == null ? new String[] {ACCOUNTS, PICK} : new String[] {ACCOUNTS, PICK, NO_PHOTO};
         } else {
-            if (sel >= apps.size()) return;
-            menuApp = apps.get(sel);
-            menu = showAll ? new String[] {OPEN, App.hidden(home).contains(menuApp.pkg) ? ADD : REMOVE, INFO}
-                    : new String[] {OPEN, MOVE, REMOVE, INFO};
+            menuApp = app(sel);
+            if (menuApp == null) return;
+            menu = page < homePages ? new String[] {OPEN, MOVE, REMOVE, INFO} : new String[] {OPEN, ADD, INFO};
         }
         invalidate();
     }
@@ -293,6 +347,10 @@ final class HomeView extends View {
             case ADD: App.setHidden(home, menuApp.pkg, false); refresh(); break;
             case INFO: home.info(menuApp); break;
             case SETTINGS: home.open(Settings.ACTION_SETTINGS); break;
+            case NETWORK: home.open(Settings.ACTION_WIFI_SETTINGS); break;
+            case ACCOUNTS: home.openAccounts(); break;
+            case PICK: home.pickPhoto(); break;
+            case NO_PHOTO: home.removePhoto(); break;
             case ORIGINAL: home.openOriginal(); break;
             case UNINSTALL: home.uninstall(); break;
             default: break;
@@ -311,7 +369,7 @@ final class HomeView extends View {
         }
         for (int i = 0; i < 3; i++) if (Math.hypot(x - BUTTONS[i][0], y - BUTTONS[i][1]) < BUTTONS[i][2] + 14) return 100 + i;
         for (int i = 0; i < PER_PAGE; i++)
-            if (Math.abs(x - cx(i)) < TILE_W / 2f && Math.abs(y - cy(i)) < TILE_H / 2f) return page * PER_PAGE + i < apps.size() ? i : -1;
+            if (Math.abs(x - cx(i)) < TILE_W / 2f && Math.abs(y - cy(i)) < TILE_H / 2f) return app(page * PER_PAGE + i) != null ? i : -1;
         if (y < 840 && x < 130 && page > 0) return 200;
         if (y < 840 && x > 1790 && page < pages() - 1) return 201;
         return -1;
@@ -331,32 +389,74 @@ final class HomeView extends View {
     }
 
     private int touched = -1;
+    private float downX, downY, downScroll;
+    private boolean dragging;
+    private VelocityTracker speed;
 
     @Override public boolean onTouchEvent(MotionEvent e) {
         int h = hit(e.getX(), e.getY());
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) speed = VelocityTracker.obtain();
+        if (speed != null) speed.addMovement(e);
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                stopSlide();
+                downX = e.getX();
+                downY = e.getY();
+                downScroll = scroll;
+                dragging = false;
+                if (scroll != page) h = -1;   // A medio deslizar, tocar solo detiene la página.
                 touched = h;
                 longDone = false;
                 point(h);
                 if (h >= 0 && h < 200 && menu == null && moving == null) postDelayed(longPress, 600);
                 return true;
+            case MotionEvent.ACTION_MOVE:
+                float dx = e.getX() - downX, slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+                if (!dragging && menu == null && moving == null && !longDone && Math.abs(dx) > slop
+                        && Math.abs(dx) > Math.abs(e.getY() - downY)) dragging = true;
+                if (dragging) {
+                    removeCallbacks(longPress);
+                    scroll = downScroll - dx / getWidth();
+                    if (scroll < 0) scroll *= 0.25f;   // En los extremos cede un poco y vuelve.
+                    if (scroll > pages() - 1) scroll = pages() - 1 + (scroll - pages() + 1) * 0.25f;
+                    invalidate();
+                } else if (h != touched) removeCallbacks(longPress);
+                return true;
             case MotionEvent.ACTION_UP:
                 removeCallbacks(longPress);
+                speed.computeCurrentVelocity(1000);
+                float v = speed.getXVelocity() / getWidth();
+                endTouch();
+                if (dragging) { dragging = false; drop(v); return true; }
+                if (scroll != page) slideTo(page);
                 if (longDone) return true;
                 if (moving != null) click();
                 else if (h < 0 && menu != null) { menu = null; invalidate(); }
-                else if (h == 200) focus((page - 1) * PER_PAGE);
-                else if (h == 201) focus((page + 1) * PER_PAGE);
-                else if (h >= 0 && h == touched) click();
+                else if (h == 200) turn(page - 1, 0, 0);
+                else if (h == 201) turn(page + 1, 0, 0);
+                else if (h >= 0 && h == touched) { point(h); click(); }
                 return true;
             case MotionEvent.ACTION_CANCEL:
                 removeCallbacks(longPress);
+                endTouch();
+                dragging = false;
+                if (scroll != page) slideTo(page);
                 return true;
             default:
-                if (h != touched) removeCallbacks(longPress);
                 return true;
         }
+    }
+
+    private void endTouch() { if (speed != null) speed.recycle(); speed = null; }
+
+    /** Al soltar: pasa de página con un gesto rápido o si se arrastró más de una quinta parte. */
+    private void drop(float v) {
+        float moved = scroll - page;
+        int to = page;
+        if (v < -0.4f || (moved > 0.2f && v < 0.4f)) to++;
+        else if (v > 0.4f || moved < -0.2f) to--;
+        to = Math.max(0, Math.min(pages() - 1, to));
+        if (to == page) slideTo(page); else turn(to, 0, 0);
     }
 
     // ---- Dibujo -------------------------------------------------------------------------------------------
@@ -369,10 +469,12 @@ final class HomeView extends View {
         c.save();
         c.scale(getWidth() / 1920f, getHeight() / 1080f);
         if (loaded) {
-            if (oldPage >= 0 && slideT < 1) drawPage(c, oldPage, -slideDir * slideT * 1920);
-            drawPage(c, page, oldPage >= 0 ? slideDir * (1 - slideT) * 1920 : 0);
-            if (page > 0) arrow(c, 66, -1);
-            if (page < pages() - 1) arrow(c, 1854, 1);
+            int first = (int) Math.floor(scroll);
+            for (int i = first; i <= first + 1; i++)
+                if (i >= 0 && i < pages() && Math.abs(i - scroll) < 1) drawPage(c, i, (i - scroll) * 1920);
+            boolean still = Math.abs(scroll - page) < 0.02f;
+            if (still && page > 0) arrow(c, 66, -1);
+            if (still && page < pages() - 1) arrow(c, 1854, 1);
         }
         drawBar(c);
         if (menu != null) drawMenu(c);
@@ -385,10 +487,10 @@ final class HomeView extends View {
         int focused = -1;
         for (int i = 0; i < PER_PAGE; i++) {
             int n = pg * PER_PAGE + i;
-            if (n == sel && !onBar) focused = i;
-            else drawTile(c, n < apps.size() ? apps.get(n) : null, cx(i), cy(i), n == prevSel ? 1 - focusT : 0, false);
+            if (n == sel && !onBar && app(n) != null) focused = i;
+            else drawTile(c, app(n), cx(i), cy(i), n == prevSel ? 1 - focusT : 0, false);
         }
-        if (focused >= 0) drawTile(c, apps.get(sel), cx(focused), cy(focused), focusT, true);
+        if (focused >= 0) drawTile(c, app(sel), cx(focused), cy(focused), focusT, true);
         c.restore();
     }
 
@@ -474,9 +576,9 @@ final class HomeView extends View {
         clock(c, h, now.get(Calendar.MINUTE));
         String line;
         if (moving == null && onBar) line = barName(bar);
-        else if (showAll) line = "Todas las apps" + (pages() > 1 ? "  " + (page + 1) + " de " + pages() : "");
-        else line = new SimpleDateFormat("EEEE, d 'de' MMMM 'de' yyyy", new Locale("es")).format(new Date());
-        label(c, line, 960, 1040, 38, 0xFF85898F, 760);
+        else if (page >= homePages) line = "Aplicaciones instaladas";
+        else line = new SimpleDateFormat("d 'de' MMMM 'de' yyyy", new Locale("es")).format(new Date());
+        label(c, line, 960, 1040, 42, 0xFF85898F, 760);
 
         for (int i = 0; i < 3; i++) {
             float x = BUTTONS[i][0], y = BUTTONS[i][1], rad = BUTTONS[i][2], f = onBar && bar == i ? focusT : 0;
@@ -488,18 +590,22 @@ final class HomeView extends View {
             c.drawCircle(0, 0, rad + 15, p);
             p.setColor(0xFFF1F3F5);
             c.drawCircle(0, 0, rad + 11, p);
-            if (f > 0) { p.setColor(BLUE); p.setAlpha((int) (90 * f)); c.drawCircle(0, 0, rad + 15, p); }
+            if (f > 0) { p.setShader(null); p.setColor(BLUE); p.setAlpha((int) (90 * f)); c.drawCircle(0, 0, rad + 15, p); }
             c.translate(-x, -y);
             p.setColor(0xFFFFFFFF);
             p.setShader(discShade);
             c.drawCircle(x, y, rad, p);
             p.setShader(null);
             c.translate(x, y);
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(rad > 60 ? 6 : 4);
-            p.setColor(BLUE);
-            c.drawCircle(0, 0, rad, p);
-            if (i == B_APPS) iconApps(c); else if (i == B_NET) iconNet(c); else iconGear(c);
+            if (i == B_ACCOUNT) {
+                iconAccount(c, rad);
+            } else {
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(6);
+                p.setColor(BLUE);
+                c.drawCircle(0, 0, rad, p);
+                if (i == B_STORE) iconStore(c); else iconGear(c);
+            }
             c.restore();
         }
     }
@@ -529,35 +635,50 @@ final class HomeView extends View {
         c.drawCircle(960, 940, 6, p);
     }
 
-    private void iconApps(Canvas c) {
-        p.setStyle(Paint.Style.FILL);
-        p.setColor(showAll ? 0xFF8A8F96 : BLUE);
-        for (int i = 0; i < 4; i++) {
-            float x = i % 2 == 0 ? -38 : 6, y = i < 2 ? -32 : 5;
-            c.drawRoundRect(x, y, x + 32, y + 27, 7, 7, p);
-        }
-    }
-
-    private void iconNet(Canvas c) {
-        p.setColor(net == NET_NONE ? 0xFFD0544B : 0xFF8A8F96);
-        if (net == NET_CABLE) {
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(5);
-            c.drawRoundRect(-22, -20, 22, 18, 5, 5, p);
+    /** El icono de la Play Store instalada; si no está, una bolsa dibujada. */
+    private void iconStore(Canvas c) {
+        if (store != null) {
+            float k = 88f / Math.max(store.getWidth(), store.getHeight()), w = store.getWidth() * k, h = store.getHeight() * k;
+            r.set(-w / 2, -h / 2, w / 2, h / 2);
+            p.setColor(0xFFFFFFFF);
             p.setStyle(Paint.Style.FILL);
-            for (int i = 0; i < 4; i++) c.drawRect(-14 + i * 8, -17, -10 + i * 8, -5, p);
-            c.drawRect(-9, 8, 9, 20, p);
+            c.drawBitmap(store, null, r, p);
             return;
         }
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(6);
-        for (int i = 1; i <= 3; i++) c.drawArc(-12 * i, 16 - 12 * i, 12 * i, 16 + 12 * i, 225, 90, false, p);
+        p.setColor(0xFF8A8F96);
         p.setStyle(Paint.Style.FILL);
-        c.drawCircle(0, 15, 5, p);
-        if (net == NET_NONE) {
-            p.setStyle(Paint.Style.STROKE);
-            c.drawLine(-22, -22, 22, 24, p);
+        c.drawRoundRect(-32, -14, 32, 38, 8, 8, p);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(7);
+        c.drawArc(-16, -34, 16, 2, 180, 180, false, p);
+    }
+
+    /** La foto en redondo; sin foto, una silueta. */
+    private void iconAccount(Canvas c, float rad) {
+        p.setStyle(Paint.Style.FILL);
+        if (photo != null) {
+            BitmapShader b = new BitmapShader(photo, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            m.setScale(2 * rad / photo.getWidth(), 2 * rad / photo.getHeight());
+            m.postTranslate(-rad, -rad);
+            b.setLocalMatrix(m);
+            p.setColor(0xFFFFFFFF);
+            p.setShader(b);
+            c.drawCircle(0, 0, rad, p);
+            p.setShader(null);
+        } else {
+            Path in = new Path();
+            in.addCircle(0, 0, rad, Path.Direction.CW);
+            c.save();
+            c.clipPath(in);
+            p.setColor(0xFFA4AAB1);
+            c.drawCircle(0, -10, 17, p);
+            c.drawOval(-32, 14, 32, 74, p);
+            c.restore();
         }
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(4);
+        p.setColor(0xFFFFFFFF);
+        c.drawCircle(0, 0, rad, p);
     }
 
     private void iconGear(Canvas c) {
@@ -587,7 +708,7 @@ final class HomeView extends View {
         p.setStrokeWidth(5);
         p.setColor(BLUE);
         c.drawRoundRect(r, 30, 30, p);
-        label(c, menuApp == null ? "Inicio" : menuApp.label, 960, top + 65, 36, 0xFF5A5F66, 540);
+        label(c, menuApp != null ? menuApp.label : bar == B_ACCOUNT ? "Cuenta" : "Inicio", 960, top + 65, 36, 0xFF5A5F66, 540);
         for (int i = 0; i < menu.length; i++) {
             float y = top + 100 + i * 76;
             if (i == menuSel) {
